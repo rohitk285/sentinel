@@ -1,0 +1,2 @@
+identity probe     control: genuine finance session (ExceptionGroup) REACHED THE TOOLS
+cannot reach broker at http://127.0.0.1:18200/mcp: ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)

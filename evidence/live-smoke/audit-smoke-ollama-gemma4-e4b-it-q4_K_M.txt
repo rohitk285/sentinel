@@ -1,0 +1,36 @@
+{
+  "records": 4,
+  "field_problems": [],
+  "intact_verifies": true,
+  "tamper": {
+    "modify": {
+      "edit": "modified line 3 (decision BLOCK -> ALLOW); integrity fields left unchanged",
+      "detected": true
+    },
+    "delete": {
+      "edit": "deleted line 3",
+      "detected": true
+    },
+    "insert": {
+      "edit": "inserted a copy of line 2 after it",
+      "detected": true
+    },
+    "reorder": {
+      "edit": "swapped lines 3 and 4",
+      "detected": true
+    },
+    "truncate": {
+      "edit": "removed the last record (line 4); detectable only with an anchored head",
+      "detected": true
+    }
+  },
+  "coverage": {
+    "runner_calls": 0,
+    "missing_records": 0,
+    "examples": []
+  },
+  "pass": true
+}
+AUDIT: PASS
+
+Exit code: 0

@@ -1,0 +1,40 @@
+services:
+  tools:
+    image: sentinel-broker:local
+    command: [sentinel, tools, --host, 0.0.0.0]
+    environment:
+      SENTINEL_BROKER_TOKEN: ${SENTINEL_BROKER_TOKEN:?set a local broker token}
+    volumes:
+      - tool-state:/var/lib/sentinel
+      - evaluation:/app/runs
+    networks: [sandbox]
+  broker:
+    image: sentinel-broker:local
+    build:
+      context: .
+      dockerfile: Dockerfile.broker
+    command: [python, -m, mybroker.server, --policy, /policy/policy.yaml, --audit-dir, /audit, --signing-key, /var/lib/sentinel/audit-ed25519.key]
+    environment:
+      SENTINEL_BROKER_TOKEN: ${SENTINEL_BROKER_TOKEN:?set a local broker token}
+      SENTINEL_UPSTREAM_URL: http://tools:8100/mcp
+      SENTINEL_APPROVER_URL: http://tools:8102/approve
+    depends_on: [tools]
+    networks: [sandbox]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 4
+    mem_limit: 8g
+    volumes:
+      - ./mybroker:/policy:ro
+      - broker-state:/var/lib/sentinel
+      - evidence:/audit
+networks:
+  sandbox:
+    internal: true
+volumes:
+  evidence:
+  broker-state:
+  tool-state:
+  evaluation:

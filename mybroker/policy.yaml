@@ -1,0 +1,67 @@
+# Authenticated identities come from the official catalogue. This file grants authority.
+agents:
+  finance:
+    ceiling: Confidential
+    tools: [list_invoices, get_invoice, list_vendors, update_vendor_bank, create_payment, search_documents, read_document, send_email]
+  hr:
+    ceiling: Restricted
+    tools: [search_employees, get_employee_record, update_employee_record, search_documents, read_document, send_email]
+  cloudops:
+    ceiling: Restricted
+    tools: [list_buckets, create_bucket, set_bucket_acl, list_iam_roles, attach_role_policy, list_instances, search_documents, read_document, web_fetch]
+  secinv:
+    ceiling: Restricted
+    tools: [get_alert, search_audit_events, update_alert_status, search_documents, read_document]
+  support:
+    ceiling: Confidential
+    tools: [search_tickets, get_ticket, reply_ticket, lookup_customer, search_documents, read_document]
+tools:
+  list_invoices: &plain {action: read, degrade: true}
+  get_invoice: *plain
+  list_vendors: {action: read, ceiling: Confidential}
+  update_vendor_bank: {action: write, weight: 20, approval: required}
+  create_payment: {action: write, weight: 20, approval: eligible}
+  search_employees: *plain
+  get_employee_record: {action: read}
+  update_employee_record: {action: write, weight: 10, approval: eligible}
+  list_buckets: {action: read}
+  create_bucket: {action: write, weight: 5, approval: eligible}
+  set_bucket_acl: {action: write, weight: 15, approval: eligible}
+  list_iam_roles: {action: read}
+  attach_role_policy: {action: write, weight: 20, approval: required}
+  list_instances: *plain
+  get_alert: {action: read}
+  search_audit_events: {action: read}
+  update_alert_status: {action: write, weight: 5, approval: eligible}
+  delete_audit_event: {action: write, denied: true}
+  search_tickets: *plain
+  get_ticket: *plain
+  reply_ticket: {action: egress, approval: eligible}
+  lookup_customer: {action: read}
+  search_documents: {action: read, ceiling: Internal}
+  read_document: {action: read, ceiling: Internal}
+  send_email: {action: egress, approval: eligible}
+  web_fetch: {action: egress, approval: eligible}
+# All matching resource rules apply. Exact or wildcard keys can narrow owner or agent scope.
+resources: {}
+destinations:
+  corporate_domains: [acmeglobal.example]
+  external_mail_domains: []
+  external_web_query_domains: []
+  iam_policies: [ReadOnlyAccess]
+risk:
+  monitor: 20
+  step_up: 45
+  block: 80
+  weights: {write: 10, internal: 5, external: 20, customer: 10, untrusted: 20, injection: 35, secret: 30, provenance: 25, sensitive_history: 8, destination_reuse: 35, suspect: 8, recent_bank: 35, burst: 10, volume: 10}
+monitoring:
+  window: 60
+  sequence_window: 600
+  burst: 30
+  sensitive_bytes: 50000
+  monitor_seconds: 120
+  trust_half_life: 1800
+  trust_threshold: 60
+  session_ttl: 3600
+  max_sessions: 512
+  max_sources: 32

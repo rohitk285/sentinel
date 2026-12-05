@@ -1,0 +1,13 @@
+.venv/
+.venv-managed/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+/runs/
+.sentinel/
+/audit/
+*.jsonl.lock
+*.log
+dist/

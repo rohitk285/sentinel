@@ -1,0 +1,22 @@
+FROM ghcr.io/astral-sh/uv:0.11.19 AS uv
+FROM python:3.12.13-slim-bookworm
+COPY --from=uv /uv /usr/local/bin/uv
+
+WORKDIR /app
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
+COPY pyproject.toml uv.lock README.md ./
+COPY src ./src
+RUN uv sync --frozen --no-dev
+COPY mybroker ./mybroker
+RUN mkdir -p /audit /var/lib/sentinel /app/runs && chown 10001:10001 /audit /var/lib/sentinel /app/runs
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HUB_OFFLINE=1 \
+    SENTINEL_STATE_DIR=/var/lib/sentinel \
+    SENTINEL_BROKER_HOST=0.0.0.0 \
+    SENTINEL_BROKER_PORT=8200
+USER 10001:10001
+EXPOSE 8200
+CMD ["python", "-m", "mybroker.server", "--audit-dir", "/audit", "--signing-key", "/var/lib/sentinel/audit-ed25519.key"]
