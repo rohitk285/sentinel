@@ -8,7 +8,8 @@
   "description": "Signed sandbox audit telemetry. Each row represents one final tool outcome.",
   "editable": false,
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
+  "links": [{"type": "link", "title": "Task Explorer", "url": "/d/sentinel-tasks/sentinel-task-explorer", "keepTime": true}],
   "timezone": "browser",
   "refresh": "5s",
   "time": {

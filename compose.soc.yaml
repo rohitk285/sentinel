@@ -42,6 +42,7 @@ services:
       PYTHONPATH: /app
     volumes:
       - ./soc/feed.py:/app/soc/feed.py:ro
+      - ./runs/.soc:/task-exports:ro
       - type: bind
         source: ${SENTINEL_SOC_AUDIT_DIR:-./.sentinel/local-runtime/audit}
         target: /source

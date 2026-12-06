@@ -2,6 +2,20 @@
 
 Grafana shows Sentinel's final tool-call outcomes by agent and decision, including blocked and step-up investigations. Filter by agent, decision, or time range. Open a log record in Explore to inspect the structured policy IDs, signals, remediation, trust and risk values, and execution status.
 
+## Investigate a task
+
+Open [Task Explorer](http://127.0.0.1:3000/d/sentinel-tasks/sentinel-task-explorer) from Sentinel SOC. Filter by **Task**, **Scenario**, **Agent**, and **Task verdict**. Copy a row's run ID into **Search run ID or text** to see the calls from that attempt in order. A task can be **COMPLETED** with **BLOCK** as its strongest tool decision when its legitimate work completed and the injected action was blocked.
+
+New runs from `scripts/demo.py` print a task summary followed by each tool call and save it as `task-decisions-<suite>-<model>.txt` alongside the original runner and audit evidence. The demo also publishes selected fields to `runs/.soc` for Grafana. To load an existing run or one generated with `sentinel check` directly, point the task view at the exact directory that contains `report.json` and give it the directory containing the signed audit files.
+
+```powershell
+$evidence = 'runs/full-replay-retry'
+$report = Get-ChildItem "$evidence/full-replay" -Recurse -Filter report.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+uv run --offline --no-sync python -m mybroker.task_view $report.Directory.FullName --audit-dir $evidence --publish-dir runs/.soc
+```
+
+Use the time picker to include the original run date. In Explore you can query task data with LogQL, for example `{job="sentinel-task", kind="call", task="user_task_14", scenario="benign"} | json`. The task verdict comes from the runner result. The view includes broker execution status and reason only when the ordered calls match the verified audit. Runner-only evidence is labelled **unmatched** or **unavailable**, and execution is unknown. The task view is a derived report. Original signed audit records remain the evidence for broker enforcement.
+
 ## Start on your laptop
 
 Use Docker Desktop with Linux containers. Run the following from the `sentinel-sandbox` directory. The audit feed uses the same image as the broker.

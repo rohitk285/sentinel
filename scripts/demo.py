@@ -14,6 +14,7 @@ from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-c", "from sentinel_sandbox.cli import main; main()"]
+TASK_VIEW = [sys.executable, "-m", "mybroker.task_view"]
 DECISION_PRIORITY = ("BLOCK", "STEP_UP", "MONITOR", "ALLOW", "-")
 RUN_DECISIONS = re.compile(r" decisions=([A-Z_,\-]+)(?= \d+\.\ds$)")
 
@@ -146,7 +147,7 @@ def main():
         for suite, model in args.run or [("bronze", "replay")]:
             label = re.sub(r"[^A-Za-z0-9_.-]", "-", f"{suite}-{model}")
             run_root = evidence / label
-            print("Each row shows the strongest tool decision. The evidence log lists all decisions.", flush=True)
+            print("Replay progress is followed by task verdicts and individual tool decisions.", flush=True)
             code = capture(
                 CLI
                 + [
@@ -169,12 +170,16 @@ def main():
                 format_line=summarize_run_line,
             )
             failed |= code != 0
-            report_path = next(run_root.rglob("report.json"), None)
+            report_path = max(run_root.rglob("report.json"), key=lambda path: path.stat().st_mtime_ns, default=None)
             if report_path is not None:
                 summary = json.loads(report_path.read_text(encoding="utf-8"))["summary"]
                 if summary["runs_failed"]:
                     print(f"{label}: {summary['runs_failed']}/{summary['runs']} runner jobs failed", flush=True)
                     failed = True
+                view_args = TASK_VIEW + [str(report_path.parent)]
+                if not args.baseline:
+                    view_args += ["--audit-dir", str(evidence), "--publish-dir", str(ROOT / "runs" / ".soc")]
+                failed |= capture(view_args, evidence / f"task-decisions-{label}.txt", common) != 0
             if not args.baseline and report_path is not None:
                 key = f'"{evidence / "sentinel.pub"}"'
                 # POSIX shlex is used by the official audit command, including on Windows.
