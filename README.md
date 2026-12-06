@@ -63,6 +63,8 @@ PowerShell users can set the same token with `$env:SENTINEL_BROKER_TOKEN = (uv r
 
 ## Audit verification and export
 
+The optional [Grafana SOC dashboard](soc/README.md) provides a live, browser-based view of verified audit outcomes.
+
 The independent verifier checks each canonical JSONL record against its predecessor and confirms the signed final checkpoint. `sentinel.pub` is a public Ed25519 key. Retain a trusted copy of the public key and final checkpoint independently of the audit directory if you need to detect rollback of both the log and a valid older checkpoint.
 
 ```sh

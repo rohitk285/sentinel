@@ -7,6 +7,7 @@ __pycache__/
 .env
 /runs/
 .sentinel/
+/.docker-local/
 /audit/
 *.jsonl.lock
 *.log
