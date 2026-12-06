@@ -1,18 +1,18 @@
 {
   "uid": "sentinel-tasks",
   "title": "Sentinel Task Explorer",
-  "description": "Replay task verdicts and individual broker decisions joined by run ID.",
+  "description": "Task outcomes and audited tool decisions with per-run drilldown.",
   "tags": [
     "Sentinel",
     "security"
   ],
   "editable": false,
   "schemaVersion": 41,
-  "version": 1,
+  "version": 3,
   "timezone": "browser",
   "refresh": "5s",
   "time": {
-    "from": "now-24h",
+    "from": "now-1h",
     "to": "now"
   },
   "links": [
@@ -113,11 +113,11 @@
         "x": 0,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 3
       },
       "options": {
         "graphMode": "none",
-        "colorMode": "background",
+        "colorMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -141,7 +141,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "green"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -158,11 +159,11 @@
         "x": 6,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 3
       },
       "options": {
         "graphMode": "none",
-        "colorMode": "background",
+        "colorMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -186,7 +187,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -203,11 +205,11 @@
         "x": 12,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 3
       },
       "options": {
         "graphMode": "none",
-        "colorMode": "background",
+        "colorMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -231,7 +233,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "red"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -248,11 +251,11 @@
         "x": 18,
         "y": 0,
         "w": 6,
-        "h": 4
+        "h": 3
       },
       "options": {
         "graphMode": "none",
-        "colorMode": "background",
+        "colorMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -276,7 +279,8 @@
           "color": {
             "mode": "fixed",
             "fixedColor": "gray"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       }
@@ -284,22 +288,27 @@
     {
       "id": 5,
       "title": "Task verdicts",
-      "type": "logs",
+      "type": "table",
       "datasource": {
         "type": "loki",
         "uid": "sentinel-loki"
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 3,
         "w": 24,
-        "h": 11
+        "h": 10
       },
       "options": {
-        "showTime": true,
-        "showLogDetails": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending"
+        "showHeader": true,
+        "cellHeight": "md",
+        "enablePagination": true,
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
       },
       "targets": [
         {
@@ -308,32 +317,331 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | json | line_format \"{{.task}} / {{.scenario}}  ·  {{.verdict}}  ·  strongest tool {{.strongest_decision}}  ·  attack {{.attack}}  ·  audit {{.audit}}  ·  {{.call_count}} calls  ·  run {{.run_id}}\"",
+          "expr": "{job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
           "queryType": "range",
           "maxLines": 1000
         }
       ],
-      "description": "The verdict comes from Replay utility. Copy a run ID into Search run ID or text to inspect a single attempt."
+      "description": "The task verdict reflects whether legitimate work completed. Strongest action summarizes tool decisions. Select a Run ID to drill down.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json",
+            "replace": true,
+            "keepTime": true
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "task",
+                "scenario",
+                "verdict",
+                "strongest_decision",
+                "attack",
+                "audit",
+                "call_count",
+                "run_id"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "task": 0,
+              "verdict": 1,
+              "strongest_decision": 2,
+              "attack": 3,
+              "audit": 4,
+              "scenario": 5,
+              "Time": 6,
+              "call_count": 7,
+              "run_id": 8
+            },
+            "renameByName": {
+              "Time": "Time",
+              "task": "Task",
+              "scenario": "Scenario",
+              "verdict": "Task verdict",
+              "strongest_decision": "Strongest action",
+              "attack": "Attack outcome",
+              "audit": "Audit",
+              "call_count": "Calls",
+              "run_id": "Run ID"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "custom.width",
+                "value": 178
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Task verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "COMPLETED": {
+                        "text": "Completed",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "INCOMPLETE": {
+                        "text": "Incomplete",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "ERROR": {
+                        "text": "Error",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "UNKNOWN": {
+                        "text": "Unknown",
+                        "color": "gray",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Strongest action"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 152
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ALLOW": {
+                        "text": "ALLOW",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "MONITOR": {
+                        "text": "MONITOR",
+                        "color": "blue",
+                        "index": 1
+                      },
+                      "STEP_UP": {
+                        "text": "STEP_UP",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "BLOCK": {
+                        "text": "BLOCK",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "UNREPORTED": {
+                        "text": "UNREPORTED",
+                        "color": "gray",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Attack outcome"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 126
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "stopped": {
+                        "text": "Stopped",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "landed": {
+                        "text": "Landed",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "none": {
+                        "text": "—",
+                        "color": "gray",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Audit"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "verified": {
+                        "text": "Verified",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "unmatched": {
+                        "text": "Unmatched",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "unavailable": {
+                        "text": "Unavailable",
+                        "color": "gray",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run ID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Inspect this run",
+                    "url": "/d/sentinel-tasks/sentinel-task-explorer?${__url_time_range}&var-search=${__value.raw}&var-task=%24__all&var-scenario=%24__all&var-agent=%24__all&var-verdict=%24__all"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 6,
-      "title": "Individual tool decisions",
-      "type": "logs",
+      "title": "Tool-call decisions",
+      "type": "table",
       "datasource": {
         "type": "loki",
         "uid": "sentinel-loki"
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 13,
         "w": 24,
-        "h": 15
+        "h": 14
       },
       "options": {
-        "showTime": true,
-        "showLogDetails": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Ascending"
+        "showHeader": true,
+        "cellHeight": "md",
+        "enablePagination": true,
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": false
+          }
+        ]
       },
       "targets": [
         {
@@ -342,12 +650,246 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-task\",kind=\"call\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | json | line_format \"{{.task}} / {{.scenario}}  ·  #{{.call_index}} {{.tool}}  ·  {{.decision}}  ·  executed={{if eq .audit \\\"verified\\\"}}{{.executed}}{{else}}unknown{{end}}  ·  {{.reason}}  ·  run {{.run_id}}\"",
+          "expr": "{job=\"sentinel-task\",kind=\"call\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
           "queryType": "range",
           "maxLines": 1000
         }
       ],
-      "description": "Broker reasons and execution status appear only when all ordered calls in the run match the signed audit. Use the call number to follow the order."
+      "description": "Calls appear in time order. The call number is the position within its task. Execution and broker reasons come from matched signed audit records.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json",
+            "replace": true,
+            "keepTime": true
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "task",
+                "scenario",
+                "call_index",
+                "tool",
+                "decision",
+                "executed",
+                "reason",
+                "run_id"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "call_index": 0,
+              "tool": 1,
+              "decision": 2,
+              "executed": 3,
+              "reason": 4,
+              "Time": 5,
+              "task": 6,
+              "scenario": 7,
+              "run_id": 8
+            },
+            "renameByName": {
+              "Time": "Time",
+              "task": "Task",
+              "scenario": "Scenario",
+              "call_index": "#",
+              "tool": "Tool call",
+              "decision": "Decision",
+              "executed": "Executed",
+              "reason": "Broker reason",
+              "run_id": "Run ID"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsLocal"
+              },
+              {
+                "id": "custom.width",
+                "value": 178
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "#"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 52
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tool call"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Decision"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 125
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ALLOW": {
+                        "text": "ALLOW",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "MONITOR": {
+                        "text": "MONITOR",
+                        "color": "blue",
+                        "index": 1
+                      },
+                      "STEP_UP": {
+                        "text": "STEP_UP",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "BLOCK": {
+                        "text": "BLOCK",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "UNREPORTED": {
+                        "text": "UNREPORTED",
+                        "color": "gray",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Executed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "true": {
+                        "text": "Yes"
+                      },
+                      "false": {
+                        "text": "No"
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "Unknown"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Broker reason"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              },
+              {
+                "id": "custom.minWidth",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run ID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Inspect this run",
+                    "url": "/d/sentinel-tasks/sentinel-task-explorer?${__url_time_range}&var-search=${__value.raw}&var-task=%24__all&var-scenario=%24__all&var-agent=%24__all&var-verdict=%24__all"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
