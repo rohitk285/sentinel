@@ -16,6 +16,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from mybroker import audit as audit_module
 from mybroker.audit import GENESIS, Audit, canonical, digest, verify
 from mybroker.inspection import CoverageError, bounded_fields, email_hosts, fingerprints, web_destination
 from mybroker.policy import Policies
@@ -366,3 +367,41 @@ def test_audit_restart_and_recomputed_chain(tmp_path):
     log.write_bytes(b"\n".join(canonical(item) for item in rewritten) + b"\n")
     with pytest.raises(ValueError, match="signed final checkpoint"):
         verify(log, signer)
+
+
+@pytest.mark.parametrize("blocked_attempts", [2, len(audit_module.CHECKPOINT_RETRY_DELAYS) + 1])
+def test_audit_checkpoint_retries_windows_sharing_violations(tmp_path, monkeypatch, blocked_attempts):
+    path = tmp_path / "audit.jsonl"
+    writer = Audit(path, tmp_path / "audit.key", tmp_path / "audit.pub")
+    event = {"run_id": "run", "agent": "hr", "tool": "search_employees", "reason": "Granted", "decision": "ALLOW"}
+    actual_replace = audit_module.os.replace
+    attempts = 0
+
+    def temporarily_busy(source, destination):
+        nonlocal attempts
+        attempts += 1
+        if attempts <= blocked_attempts:
+            error = PermissionError("checkpoint open by another reader")
+            error.winerror = 32
+            raise error
+        actual_replace(source, destination)
+
+    monkeypatch.setattr(audit_module.os, "replace", temporarily_busy)
+    monkeypatch.setattr(audit_module, "sleep", lambda _: None)
+    try:
+        if blocked_attempts > len(audit_module.CHECKPOINT_RETRY_DELAYS):
+            with pytest.raises(PermissionError):
+                writer.append(event)
+            assert not writer.healthy
+            with pytest.raises(OSError, match="audit writer needs recovery"):
+                writer.append(event)
+            with pytest.raises(ValueError, match="signed final checkpoint"):
+                verify(path, writer.key.public_key())
+        else:
+            writer.append(event)
+            assert writer.healthy
+            assert verify(path, writer.key.public_key())["count"] == 1
+        assert attempts == min(blocked_attempts + 1, len(audit_module.CHECKPOINT_RETRY_DELAYS) + 1)
+        assert len(path.read_bytes().splitlines()) == 1
+    finally:
+        writer.close()

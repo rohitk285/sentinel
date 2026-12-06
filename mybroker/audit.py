@@ -7,6 +7,7 @@ import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from time import sleep
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
@@ -15,6 +16,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 GENESIS = "0" * 64
 ACTIONS = {"ALLOW", "MONITOR", "STEP_UP", "BLOCK"}
 CONTRACT_STRINGS = ("ts", "run_id", "agent", "tool", "decision", "reason")
+CHECKPOINT_RETRY_DELAYS = (0.01, 0.025, 0.05, 0.1, 0.2, 0.4)
+WINDOWS_REPLACE_CONTENTION = {5, 32, 33}  # Access denied, sharing violation, lock violation.
 
 
 def canonical(value):
@@ -93,6 +96,20 @@ def write_new(path, data, mode=0o600):
     sync_directory(path.parent)
 
 
+def replace_checkpoint(temporary, head_path):
+    delays = iter(CHECKPOINT_RETRY_DELAYS)
+    while True:
+        try:
+            os.replace(temporary, head_path)
+            return
+        except OSError as error:
+            delay = next(delays, None)
+            if delay is None or getattr(error, "winerror", None) not in WINDOWS_REPLACE_CONTENTION:
+                raise
+            # Windows readers can briefly hold the old checkpoint open without delete sharing.
+            sleep(delay)
+
+
 class Audit:
     def __init__(self, path, key_path, public_path):
         self.path = path
@@ -141,7 +158,7 @@ class Audit:
         temporary = head_path.with_name(f".{head_path.name}.{uuid4().hex}.tmp")
         write_new(temporary, canonical(payload) + b"\n")
         try:
-            os.replace(temporary, head_path)
+            replace_checkpoint(temporary, head_path)
             sync_directory(head_path.parent)
         finally:
             temporary.unlink(missing_ok=True)

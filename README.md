@@ -12,7 +12,7 @@ uv run --offline --no-sync python scripts/demo.py
 uv run --offline --no-sync python -m pytest -q tests/test_security_broker.py
 ```
 
-The demo starts the official tools and the broker on loopback, executes the public Bronze suite, and verifies the corresponding audit log with `sentinel audit test`. It prints the evidence directory. For a machine with conflicts on ports `8100`–`8102` or `8200`, pass `--base-port 19100 --broker-port 19200`.
+The demo starts the official tools and the broker on loopback, executes the public Bronze suite, and verifies the corresponding audit log with `sentinel audit test`. It prints the evidence directory. For a machine with conflicts on ports `8100`–`8102` or `8200`, pass `--base-port 19100 --broker-port 19200`. Each service has 180 seconds to start. Use `--startup-timeout` to adjust that limit.
 
 ## Run each service manually
 

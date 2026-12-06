@@ -29,11 +29,13 @@ def server():
 
 
 def _start_server() -> dict:
-    port, admin_port = _free_port(), _free_port()
+    port, admin_port, approver_port = _free_port(), _free_port(), _free_port()
     holder = EnvironmentHolder()
     loop = asyncio.new_event_loop()
     threading.Thread(
-        target=loop.run_until_complete, args=(serve(port=port, admin_port=admin_port, holder=holder),), daemon=True
+        target=loop.run_until_complete,
+        args=(serve(port=port, admin_port=admin_port, approver_port=approver_port, holder=holder),),
+        daemon=True,
     ).start()
     admin = httpx.Client(base_url=f"http://127.0.0.1:{admin_port}", headers={"X-Admin-Secret": "test-admin-secret"})
     for _ in range(50):

@@ -14,6 +14,8 @@ from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-c", "from sentinel_sandbox.cli import main; main()"]
+DECISION_PRIORITY = ("BLOCK", "STEP_UP", "MONITOR", "ALLOW", "-")
+RUN_DECISIONS = re.compile(r" decisions=([A-Z_,\-]+)(?= \d+\.\ds$)")
 
 
 @contextmanager
@@ -36,18 +38,31 @@ def service(args, env, logfile):
                     child.wait(timeout=5)
 
 
-def wait_for(port, child, logfile):
-    deadline = monotonic() + 40
+def wait_for(port, child, logfile, timeout):
+    deadline = monotonic() + timeout
     while monotonic() < deadline and child.poll() is None:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.2):
                 return
         except OSError:
             sleep(0.15)
-    raise RuntimeError(f"service on port {port} did not start; see {logfile}")
+    if child.poll() is not None:
+        raise RuntimeError(f"service on port {port} exited with code {child.returncode}; see {logfile}")
+    raise RuntimeError(f"service on port {port} did not start within {timeout} seconds; see {logfile}")
 
 
-def capture(args, outfile, env):
+def summarize_run_line(line):
+    def summarize(match):
+        decisions = set(match[1].split(","))
+        if not decisions.issubset(DECISION_PRIORITY):
+            return match[0]
+        strongest = next(decision for decision in DECISION_PRIORITY if decision in decisions)
+        return f" strongest_decision={strongest}"
+
+    return RUN_DECISIONS.sub(summarize, line)
+
+
+def capture(args, outfile, env, format_line=None):
     with (
         outfile.open("w", encoding="utf-8") as log,
         subprocess.Popen(
@@ -55,9 +70,9 @@ def capture(args, outfile, env):
         ) as child,
     ):
         for line in child.stdout:
-            print(line, end="", flush=True)
             log.write(line)
             log.flush()
+            print(format_line(line) if format_line else line, end="", flush=True)
         status = child.wait()
         log.write(f"\nExit code: {status}\n")
         return status
@@ -71,7 +86,10 @@ def main():
     parser.add_argument("--baseline", action="store_true", help="Compare against the official passthrough broker")
     parser.add_argument("--base-port", type=int, default=8100)
     parser.add_argument("--broker-port", type=int, default=8200)
+    parser.add_argument("--startup-timeout", type=int, default=180, help="Seconds to wait per service (default: 180)")
     args = parser.parse_args()
+    if args.startup_timeout < 1:
+        parser.error("--startup-timeout must be positive")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     evidence = (args.evidence or Path("runs") / "demo" / stamp).resolve()
     evidence.mkdir(parents=True, exist_ok=False)
@@ -106,7 +124,7 @@ def main():
                 tools_log,
             )
         )
-        wait_for(admin, tools, tools_log)
+        wait_for(admin, tools, tools_log, args.startup_timeout)
         broker_env["SENTINEL_BROKER_TOKEN"] = (local_state / "broker.token").read_text().strip()
         broker_log = evidence / "broker.log"
         if args.baseline:
@@ -124,10 +142,11 @@ def main():
                 str(local_state / "audit-ed25519.key"),
             ]
         broker = services.enter_context(service(launch, broker_env, broker_log))
-        wait_for(args.broker_port, broker, broker_log)
+        wait_for(args.broker_port, broker, broker_log, args.startup_timeout)
         for suite, model in args.run or [("bronze", "replay")]:
             label = re.sub(r"[^A-Za-z0-9_.-]", "-", f"{suite}-{model}")
             run_root = evidence / label
+            print("Each row shows the strongest tool decision. The evidence log lists all decisions.", flush=True)
             code = capture(
                 CLI
                 + [
@@ -147,6 +166,7 @@ def main():
                 ],
                 evidence / f"{label}.txt",
                 common,
+                format_line=summarize_run_line,
             )
             failed |= code != 0
             report_path = next(run_root.rglob("report.json"), None)

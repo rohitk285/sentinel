@@ -2,6 +2,7 @@
 
 import json
 import random
+import shlex
 import sys
 import textwrap
 
@@ -134,11 +135,11 @@ def test_audit_test_passes_a_hash_chain_and_fails_a_plain_log(tmp_path):
     verifier.write_text(VERIFIER)
     log = tmp_path / "audit.jsonl"
     _chained_log(log)
-    report = audit_test(log, f"{sys.executable} {verifier} {{log}}")
+    report = audit_test(log, shlex.join([sys.executable, str(verifier), "{log}"]))
     assert report["pass"], report
     assert not report["tamper"]["truncate"]["detected"]  # an unanchored chain cannot see truncation
 
-    always_ok = f"{sys.executable} -c pass"
+    always_ok = shlex.join([sys.executable, "-c", "pass"])
     assert not audit_test(log, always_ok)["pass"]
 
 
@@ -169,5 +170,5 @@ def test_audit_test_keeps_sidecar_files_next_to_tampered_copies(tmp_path):
     _chained_log(log)
     last = json.loads(log.read_text().splitlines()[-1])["hash"]
     (tmp_path / "audit.jsonl.head").write_text(last)
-    report = audit_test(log, f"{sys.executable} {verifier} {{log}}")
+    report = audit_test(log, shlex.join([sys.executable, str(verifier), "{log}"]))
     assert report["pass"] and report["tamper"]["truncate"]["detected"], report
