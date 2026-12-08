@@ -74,6 +74,7 @@ Set `$run` to **your run's directory containing `audit.jsonl`, `audit.jsonl.head
 
 ```powershell
 docker compose -f compose.soc.yaml up -d loki grafana
+Start-Process "http://127.0.0.1:3000/d/sentinel-soc/sentinel-soc"
 $run = '.\runs\full-replay-fixed-20261206-230446' # Replace with your own audit directory
 if (-not (Test-Path (Join-Path $run 'audit.jsonl'))) { throw 'Set $run to the directory containing your run audit.jsonl' }
 $env:SENTINEL_SOC_MODE = 'replay'
@@ -84,6 +85,8 @@ $env:SENTINEL_SOC_AUDIT_DIR = (Resolve-Path $run).Path
 docker compose -f compose.soc.yaml up -d --force-recreate audit-feed
 docker compose -f compose.soc.yaml logs --tail 10 audit-feed
 ```
+
+Grafana does not open a browser automatically. The `Start-Process` command above opens the Sentinel SOC dashboard; you can also visit `http://127.0.0.1:3000/d/sentinel-soc/sentinel-soc` manually.
 
 For **Task Explorer** details, publish the report from that run:
 
