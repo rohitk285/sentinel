@@ -197,16 +197,17 @@ def test_provenance_is_scoped_and_absent_from_audit(local_broker):
     url, holder, approver, _, log = local_broker
     employee = next(iter(holder.env.hr.employees.values()))
     outbound = {"to": "example@acmeglobal.example", "subject": "Status", "body": str(employee.salary)}
+    approver["reply"] = {"approved": True}
     with client(url, "hr", "hr-a") as mcp:
         assert verdict(mcp.call_tool("get_employee_record", {"employee_id": employee.id})) == "MONITOR"
-        blocked = mcp.call_tool("send_email", outbound)
-        assert blocked.is_error and verdict(blocked) == "BLOCK"
+        reviewed = mcp.call_tool("send_email", outbound)
+        assert not reviewed.is_error and verdict(reviewed) == "STEP_UP"
         assert not mcp.call_tool("send_email", outbound | {"body": "The meeting is on Thursday."}).is_error
     with client(url, "hr", "hr-b") as mcp:
         assert verdict(mcp.call_tool("send_email", outbound)) == "ALLOW"
-    assert not approver["requests"]
-    denied = next(item for item in events(log) if item["decision"] == "BLOCK")
-    assert denied["matches"][0]["structured_values"] >= 1
+    assert len(approver["requests"]) == 1
+    reviewed_record = next(item for item in events(log) if item["decision"] == "STEP_UP")
+    assert reviewed_record["matches"][0]["structured_values"] >= 1
     raw = log.read_text()
     assert outbound["to"] not in raw and outbound["body"] not in raw and load("agents")["hr"]["dev_token"] not in raw
 

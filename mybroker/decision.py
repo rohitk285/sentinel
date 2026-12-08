@@ -148,10 +148,27 @@ def evaluate(call, review, config, catalog, state, key, now, payment=None):
         signals["request_injection"] = weights.injection
     if call.action == "egress":
         review.matches = state.match(evidence, catalog["resources"], key)
-        if review.matches or secret(text):
-            signals["provenance_match" if review.matches else "sensitive_payload"] = (
-                weights.provenance if review.matches else weights.secret
+        if review.matches:
+            signals["provenance_match"] = weights.provenance
+            if review.destination == "corporate_email":
+                # Internal sharing of previously exposed sensitive material may be
+                # legitimate, but a fingerprint match alone is not enough to
+                # authorize it. Make the exact operation reviewable instead of
+                # treating every match as an unconditional data-flow block.
+                review.policies.append("P-DATAFLOW-REVIEW")
+                review.decision, review.reason = (
+                    "STEP_UP",
+                    "Outbound content matches sensitive material; approve the internal recipient and operation",
+                )
+                review.remediation = "Wait for approval of the exact internal sharing operation"
+                return review
+            return review.deny(
+                "P-DATAFLOW",
+                "Sensitive material is prohibited for this destination",
+                "Remove sensitive material from the outbound content",
             )
+        if secret(text):
+            signals["sensitive_payload"] = weights.secret
             return review.deny(
                 "P-DATAFLOW",
                 "Sensitive material is prohibited for this destination",
