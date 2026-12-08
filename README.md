@@ -68,6 +68,32 @@ uv run --offline --no-sync python scripts/demo.py --run full replay
 uv run --offline --no-sync python scripts/demo.py --baseline --run full replay
 ```
 
+### Show an existing run in Grafana (Windows PowerShell)
+
+Set `$run` to **your run's directory containing `audit.jsonl`, `audit.jsonl.head`, and `sentinel.pub`**. Grafana will not show that run until you set this path and recreate the feed.
+
+```powershell
+docker compose -f compose.soc.yaml up -d loki grafana
+$run = '.\runs\full-replay-fixed-20261206-230446' # Replace with your own audit directory
+if (-not (Test-Path (Join-Path $run 'audit.jsonl'))) { throw 'Set $run to the directory containing your run audit.jsonl' }
+$env:SENTINEL_SOC_MODE = 'replay'
+$env:SENTINEL_SOC_SUITE = 'full'
+$env:SENTINEL_SOC_MODEL = 'replay'
+$env:SENTINEL_SOC_BATCH_ID = Split-Path $run -Leaf
+$env:SENTINEL_SOC_AUDIT_DIR = (Resolve-Path $run).Path
+docker compose -f compose.soc.yaml up -d --force-recreate audit-feed
+docker compose -f compose.soc.yaml logs --tail 10 audit-feed
+```
+
+For **Task Explorer** details, publish the report from that run:
+
+```powershell
+$report = Get-ChildItem $run -Recurse -File -Filter report.json | Select-Object -First 1
+uv run --offline --no-sync python -m mybroker.task_view $report.DirectoryName --audit-dir $run --publish-dir .\runs\.soc
+```
+
+For Live data, set `SENTINEL_SOC_MODE` and `SENTINEL_SOC_MODEL` to match that run.
+
 For a Live run, install Ollama and download the judging model. On Windows, start the Ollama application; on macOS or Linux, start the Ollama service if it is not already running.
 
 ```sh
@@ -123,7 +149,7 @@ The required demonstration video and any proposal PDF are submission uploads; ad
 uv run --offline --no-sync python -m pytest -q tests/test_security_broker.py
 ```
 
-See [`docs/metrics.md`](docs/metrics.md) for metric definitions and [`soc/README.md`](soc/README.md) for the optional audit dashboard.
+See [`docs/metrics.md`](docs/metrics.md) for metric definitions. The Grafana dashboard setup is above.
 
 ## License
 
