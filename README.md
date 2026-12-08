@@ -72,6 +72,8 @@ uv run --offline --no-sync python scripts/demo.py --baseline --run full replay
 
 Set `$run` to **your run's directory containing `audit.jsonl`, `audit.jsonl.head`, and `sentinel.pub`**. Grafana will not show that run until you set this path and recreate the feed.
 
+To monitor a demo while it runs, start it in one terminal using a command above. In a second PowerShell terminal, as soon as its timestamped folder appears under `runs/demo/`, set `$run` below to that folder and run the setup. The audit feed checks for new signed records every three seconds; Grafana refreshes every five seconds. Task Explorer is populated after the suite produces its report.
+
 ```powershell
 docker compose -f compose.soc.yaml up -d loki grafana
 Start-Process "http://127.0.0.1:3000/d/sentinel-soc/sentinel-soc"
