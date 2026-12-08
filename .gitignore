@@ -12,3 +12,4 @@ __pycache__/
 *.jsonl.lock
 *.log
 dist/
+test_evidence

@@ -1,4 +1,0 @@
-Internal=true
-CPU nano=4000000000 Memory bytes=8589934592 Readonly=true GPU=null
-CPU=0.25% Memory=62.52MiB / 7.585GiB
-Image=sha256:0d3f2673a6f5ac4ddd5df0d5c811961e15ebfef5fdb5af4a39f1c5715848896d Architecture=amd64 OS=linux Size=169495484
