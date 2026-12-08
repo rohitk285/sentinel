@@ -44,6 +44,12 @@ def test_completed_task_can_include_a_blocked_call(tmp_path):
 
     task, allowed, blocked = records = list(task_records(suite, tmp_path))
     assert (task["verdict"], task["strongest_decision"], task["attack"]) == ("COMPLETED", "BLOCK", "stopped")
+    assert (task["mode"], task["model"], task["suite"], task["batch_id"]) == (
+        "replay",
+        "replay",
+        "full",
+        tmp_path.name,
+    )
     assert task["audit"] == "verified"
     assert (allowed["call_index"], allowed["executed"], blocked["call_index"], blocked["executed"]) == (
         1,

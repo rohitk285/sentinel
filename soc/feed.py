@@ -1,12 +1,14 @@
 """Publish final tool outcomes from a verified, read-only snapshot of the broker audit."""
 
 import json
+import os
 import shutil
 import time
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -39,6 +41,14 @@ FIELDS = (
     "request_id",
 )
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+CONTEXT_FIELDS = ("mode", "suite", "model", "batch_id")
+
+
+def source_context():
+    return {
+        field: os.environ.get(f"SENTINEL_SOC_{field.upper()}", "unknown").strip() or "unknown"
+        for field in CONTEXT_FIELDS
+    }
 
 
 def loki_entry(row):
@@ -52,33 +62,47 @@ def push(labels, values):
     for start in range(0, len(values), 200):
         data = json.dumps({"streams": [{"stream": labels, "values": values[start : start + 200]}]}).encode()
         request = Request("http://loki:3100/loki/api/v1/push", data, {"Content-Type": "application/json"})
-        with build_opener(ProxyHandler({})).open(request, timeout=5):
-            pass
+        try:
+            with build_opener(ProxyHandler({})).open(request, timeout=5):
+                pass
+        except HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace").strip()
+            message = f"Loki rejected push with HTTP {error.code}"
+            if detail:
+                message += f": {detail}"
+            raise ValueError(message) from error
 
 
 def publish_task_export(path):
     streams = defaultdict(list)
-    label_names = ("kind", "task", "scenario", "agent", "verdict")
+    label_names = ("kind", "mode", "suite", "model", "task", "scenario", "agent", "verdict")
     with path.open(encoding="utf-8") as source:
         for line in source:
             row = json.loads(line)
-            streams[tuple(row[name] for name in label_names)].append(loki_entry(row))
+            labels = {name: str(row.get(name, "unknown")) for name in label_names}
+            streams[tuple(labels[name] for name in label_names)].append(loki_entry(row))
     for keys, values in streams.items():
         push(dict(zip(label_names, keys)) | {"job": "sentinel-task", "batch": path.stem}, values)
     return sum(map(len, streams.values()))
 
 
-def publish(snapshot, log_id, offset):
+def publish(snapshot, log_id, offset, context):
     streams = defaultdict(list)
     with snapshot.open(encoding="utf-8") as source:
         for line in source:
             event = json.loads(line)
             if event["seq"] < offset or event["event"] != "tool_outcome":
                 continue
-            row = {key: event[key] for key in FIELDS if key in event}
+            row = {key: event[key] for key in FIELDS if key in event} | context
             streams[(event["agent"], event["decision"])].append(loki_entry(row))
     for (agent, decision), values in streams.items():
-        labels = {"job": "sentinel-audit", "agent": agent, "decision": decision, "audit_log": log_id}
+        labels = {
+            "job": "sentinel-audit",
+            "agent": agent,
+            "decision": decision,
+            "audit_log": log_id,
+            **{field: context[field] for field in ("mode", "suite", "model")},
+        }
         push(labels, values)
     return sum(map(len, streams.values()))
 
@@ -86,6 +110,7 @@ def publish(snapshot, log_id, offset):
 def main():
     last_checkpoint, cursor, last_error = None, {}, None
     published, task_errors, key = set(), {}, None
+    context = source_context()
     with TemporaryDirectory() as scratch:
         snapshot = Path(scratch) / "audit.jsonl"
         checkpoint = snapshot.with_suffix(".jsonl.head")
@@ -115,7 +140,7 @@ def main():
                     offset = cursor.get(log_id, 0)
                     if count < offset:
                         raise ValueError("checkpoint rolled back")
-                    sent = publish(snapshot, log_id, offset)
+                    sent = publish(snapshot, log_id, offset, context)
                     cursor[log_id] = count
                     last_checkpoint = observed
                     print(f"Verified {count} audit records. Published {sent} new tool outcomes.", flush=True)

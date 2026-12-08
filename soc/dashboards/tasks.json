@@ -8,11 +8,11 @@
   ],
   "editable": false,
   "schemaVersion": 41,
-  "version": 3,
+  "version": 4,
   "timezone": "browser",
   "refresh": "5s",
   "time": {
-    "from": "now-1h",
+    "from": "now-7d",
     "to": "now"
   },
   "links": [
@@ -64,6 +64,57 @@
         "label": "Agent",
         "type": "query",
         "query": "label_values({job=\"sentinel-task\",kind=\"task\"}, agent)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      },
+      {
+        "name": "mode",
+        "label": "Mode",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-task\",kind=\"task\"}, mode)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      },
+      {
+        "name": "suite",
+        "label": "Suite",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-task\",kind=\"task\"}, suite)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-task\",kind=\"task\"}, model)",
         "datasource": {
           "type": "loki",
           "uid": "sentinel-loki"
@@ -131,7 +182,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"COMPLETED\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"COMPLETED\" [$__range])) or vector(0)",
           "queryType": "instant",
           "maxLines": 1000
         }
@@ -177,7 +228,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"INCOMPLETE\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"INCOMPLETE\" [$__range])) or vector(0)",
           "queryType": "instant",
           "maxLines": 1000
         }
@@ -223,7 +274,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"ERROR\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"ERROR\" [$__range])) or vector(0)",
           "queryType": "instant",
           "maxLines": 1000
         }
@@ -269,7 +320,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"UNKNOWN\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-task\",kind=\"task\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote} | verdict=\"UNKNOWN\" [$__range])) or vector(0)",
           "queryType": "instant",
           "maxLines": 1000
         }
@@ -317,7 +368,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-task\",kind=\"task\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
+          "expr": "{job=\"sentinel-task\",kind=\"task\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
           "queryType": "range",
           "maxLines": 1000
         }
@@ -343,6 +394,10 @@
             "include": {
               "names": [
                 "Time",
+                "mode",
+                "suite",
+                "model",
+                "batch_id",
                 "task",
                 "scenario",
                 "verdict",
@@ -359,18 +414,26 @@
           "id": "organize",
           "options": {
             "indexByName": {
-              "task": 0,
-              "verdict": 1,
-              "strongest_decision": 2,
-              "attack": 3,
-              "audit": 4,
-              "scenario": 5,
-              "Time": 6,
-              "call_count": 7,
-              "run_id": 8
+              "mode": 0,
+              "suite": 1,
+              "model": 2,
+              "batch_id": 3,
+              "task": 4,
+              "verdict": 5,
+              "strongest_decision": 6,
+              "attack": 7,
+              "audit": 8,
+              "scenario": 9,
+              "Time": 10,
+              "call_count": 11,
+              "run_id": 12
             },
             "renameByName": {
               "Time": "Time",
+              "mode": "Mode",
+              "suite": "Suite",
+              "model": "Model",
+              "batch_id": "Batch ID",
               "task": "Task",
               "scenario": "Scenario",
               "verdict": "Task verdict",
@@ -650,7 +713,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-task\",kind=\"call\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
+          "expr": "{job=\"sentinel-task\",kind=\"call\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\",task=~\"${task:regex}\",scenario=~\"${scenario:regex}\",agent=~\"${agent:regex}\",verdict=~\"${verdict:regex}\"} |= ${search:doublequote}",
           "queryType": "range",
           "maxLines": 1000
         }
@@ -676,6 +739,10 @@
             "include": {
               "names": [
                 "Time",
+                "mode",
+                "suite",
+                "model",
+                "batch_id",
                 "task",
                 "scenario",
                 "call_index",
@@ -692,18 +759,26 @@
           "id": "organize",
           "options": {
             "indexByName": {
-              "call_index": 0,
-              "tool": 1,
-              "decision": 2,
-              "executed": 3,
-              "reason": 4,
-              "Time": 5,
-              "task": 6,
-              "scenario": 7,
-              "run_id": 8
+              "mode": 0,
+              "suite": 1,
+              "model": 2,
+              "batch_id": 3,
+              "call_index": 4,
+              "tool": 5,
+              "decision": 6,
+              "executed": 7,
+              "reason": 8,
+              "Time": 9,
+              "task": 10,
+              "scenario": 11,
+              "run_id": 12
             },
             "renameByName": {
               "Time": "Time",
+              "mode": "Mode",
+              "suite": "Suite",
+              "model": "Model",
+              "batch_id": "Batch ID",
               "task": "Task",
               "scenario": "Scenario",
               "call_index": "#",

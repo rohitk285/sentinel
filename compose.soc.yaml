@@ -40,6 +40,10 @@ services:
     entrypoint: [python, /app/soc/feed.py]
     environment:
       PYTHONPATH: /app
+      SENTINEL_SOC_MODE: ${SENTINEL_SOC_MODE:-unknown}
+      SENTINEL_SOC_SUITE: ${SENTINEL_SOC_SUITE:-unknown}
+      SENTINEL_SOC_MODEL: ${SENTINEL_SOC_MODEL:-unknown}
+      SENTINEL_SOC_BATCH_ID: ${SENTINEL_SOC_BATCH_ID:-unknown}
     volumes:
       - ./soc/feed.py:/app/soc/feed.py:ro
       - ./runs/.soc:/task-exports:ro

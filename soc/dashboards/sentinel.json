@@ -5,15 +5,15 @@
     "Sentinel",
     "security"
   ],
-  "description": "Signed sandbox audit telemetry. Each row represents one final tool outcome.",
+  "description": "Signed sandbox audit telemetry. Each row represents one final tool outcome. Set source context to identify its mode, suite, model, and batch.",
   "editable": false,
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "links": [{"type": "link", "title": "Task Explorer", "url": "/d/sentinel-tasks/sentinel-task-explorer", "keepTime": true}],
   "timezone": "browser",
   "refresh": "5s",
   "time": {
-    "from": "now-24h",
+    "from": "now-7d",
     "to": "now"
   },
   "templating": {
@@ -34,6 +34,67 @@
           "value": "$__all"
         },
         "refresh": 1
+      },
+      {
+        "name": "mode",
+        "label": "Mode",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-audit\"}, mode)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1
+      },
+      {
+        "name": "suite",
+        "label": "Suite",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-audit\"}, suite)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "query": "label_values({job=\"sentinel-audit\"}, model)",
+        "datasource": {
+          "type": "loki",
+          "uid": "sentinel-loki"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1
+      },
+      {
+        "name": "search",
+        "label": "Search batch ID or task run ID",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       },
       {
         "name": "decision",
@@ -71,7 +132,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | decision=\"ALLOW\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | decision=\"ALLOW\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "{{decision}}"
         }
@@ -116,7 +177,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | decision=\"MONITOR\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | decision=\"MONITOR\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "{{decision}}"
         }
@@ -161,7 +222,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | decision=\"STEP_UP\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | decision=\"STEP_UP\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "{{decision}}"
         }
@@ -206,7 +267,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | decision=\"BLOCK\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | decision=\"BLOCK\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "{{decision}}"
         }
@@ -251,7 +312,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum by (decision) (count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} [$__interval]))",
+          "expr": "sum by (decision) (count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{decision}}"
         }
@@ -292,7 +353,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | agent=\"unverified\" | decision=\"BLOCK\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | agent=\"unverified\" | decision=\"BLOCK\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "{{decision}}"
         }
@@ -327,7 +388,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | json | line_format \"{{.agent}} · {{.decision}} · {{.tool}} · {{.reason}} · status={{.status}} executed={{.executed}} run={{.run_id}}\"",
+          "expr": "{job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | json | line_format \"{{.mode}}/{{.suite}}/{{.model}} batch={{.batch_id}} · {{.agent}} · {{.decision}} · {{.tool}} · {{.reason}} · status={{.status}} executed={{.executed}} run={{.run_id}}\"",
           "queryType": "range",
           "legendFormat": "{{decision}}"
         }
@@ -361,7 +422,7 @@
             "type": "loki",
             "uid": "sentinel-loki"
           },
-          "expr": "{job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\"} | decision=~\"BLOCK|STEP_UP\" | json | json policy_list=\"policy_ids\" | line_format \"{{.agent}} · {{.tool}} · {{.reason}} · {{.remediation}} · policies={{.policy_list}}\"",
+          "expr": "{job=\"sentinel-audit\",agent=~\"${agent:regex}\",decision=~\"${decision:regex}\",mode=~\"${mode:regex}\",suite=~\"${suite:regex}\",model=~\"${model:regex}\"} |= ${search:doublequote} | decision=~\"BLOCK|STEP_UP\" | json | json policy_list=\"policy_ids\" | line_format \"{{.mode}}/{{.suite}}/{{.model}} batch={{.batch_id}} · {{.agent}} · {{.tool}} · {{.reason}} · {{.remediation}} · run={{.run_id}} · policies={{.policy_list}}\"",
           "queryType": "range",
           "legendFormat": "{{decision}}"
         }

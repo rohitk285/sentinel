@@ -21,6 +21,8 @@ schema_config:
       index:
         prefix: index_
         period: 24h
+ingester:
+  max_chunk_age: 48h
 limits_config:
   reject_old_samples: false
 analytics:

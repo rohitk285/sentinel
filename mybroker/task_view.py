@@ -43,6 +43,7 @@ def audit_outcomes(directory):
 
 def task_records(results_dir, audit_dir):
     report = json.loads((results_dir / "report.json").read_text(encoding="utf-8"))
+    model = report["model"]
     by_run, unavailable = audit_outcomes(audit_dir)
     files = sorted(results_dir.rglob("repeat-*.json"), key=lambda path: (path.stat().st_mtime_ns, path))
     for path in files:
@@ -75,8 +76,10 @@ def task_records(results_dir, audit_dir):
             "verdict": verdict,
             "strongest_decision": strongest,
             "audit": "verified" if matched else unavailable,
-            "model": report["model"],
+            "mode": "replay" if model == "replay" else "live",
+            "model": model,
             "suite": report["suite"],
+            "batch_id": results_dir.parent.name,
             "repeat": run["repeat"],
         }
         yield shared | {
@@ -110,7 +113,8 @@ def format_records(records):
     for row in records:
         if row["kind"] == "task":
             lines.append(
-                f"{row['task']} / {row['scenario']}  task_verdict={row['verdict']}  "
+                f"{row['task']} / {row['scenario']}  mode={row['mode']}  suite={row['suite']}  "
+                f"model={row['model']}  batch={row['batch_id']}  task_verdict={row['verdict']}  "
                 f"strongest_tool_decision={row['strongest_decision']}  attack={row['attack']}  "
                 f"audit={row['audit']}  run={row['run_id']}"
             )
